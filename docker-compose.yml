@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: akamai_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: billing_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database.sql:/docker-entrypoint-initdb.d/init.sql
+
+  crawler:
+    build: .
+    environment:
+      - ENG_PROD_PAT=${ENG_PROD_PAT}
+      - MKTG_DEV_PAT=${MKTG_DEV_PAT}
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=akamai_user
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=billing_db
+      - ALERT_WEBHOOK_URL=http://example.com/webhook
+    depends_on:
+      - db
+    volumes:
+      - ./accounts.yaml:/app/accounts.yaml
+    # Running as a one-shot container that executes the main.py script
+    restart: "no"
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GF_SECURITY_ADMIN_PASSWORD}
+    depends_on:
+      - db
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+
+volumes:
+  postgres_data:

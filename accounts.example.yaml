@@ -1,0 +1,10 @@
+accounts:
+  - name: "engineering-prod"
+    department: "Engineering"
+    team: "Platform"
+    token_env: "ENG_PROD_PAT"
+    
+  - name: "marketing-dev"
+    department: "Marketing"
+    team: "Web"
+    token_env: "MKTG_DEV_PAT"

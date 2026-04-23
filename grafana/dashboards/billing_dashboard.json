@@ -1,0 +1,117 @@
+{
+  "title": "Akamai Cloud Multi-Account Billing",
+  "timezone": "browser",
+  "refresh": "5m",
+  "schemaVersion": 38,
+  "templating": {
+    "list": [
+      {
+        "name": "department",
+        "type": "query",
+        "datasource": { "type": "postgres", "uid": "PostgreSQL" },
+        "query": "SELECT DISTINCT department FROM billing_metrics",
+        "includeAll": true,
+        "allValue": "'All'",
+        "multi": true,
+        "refresh": 1
+      },
+      {
+        "name": "team",
+        "type": "query",
+        "datasource": { "type": "postgres", "uid": "PostgreSQL" },
+        "query": "SELECT DISTINCT team FROM billing_metrics WHERE 'All' IN ($department) OR department IN ($department)",
+        "includeAll": true,
+        "allValue": "'All'",
+        "multi": true,
+        "refresh": 1
+      },
+      {
+        "name": "account",
+        "type": "query",
+        "datasource": { "type": "postgres", "uid": "PostgreSQL" },
+        "query": "SELECT DISTINCT account_name FROM billing_metrics WHERE 'All' IN ($team) OR team IN ($team)",
+        "includeAll": true,
+        "allValue": "'All'",
+        "multi": true,
+        "refresh": 1
+      },
+      {
+        "name": "tag",
+        "type": "query",
+        "datasource": { "type": "postgres", "uid": "PostgreSQL" },
+        "query": "WITH t AS (SELECT DISTINCT jsonb_array_elements_text(tags) as tag FROM billing_metrics) SELECT tag FROM t UNION ALL SELECT 'Untagged' WHERE NOT EXISTS (SELECT 1 FROM t)",
+        "includeAll": true,
+        "allValue": "All",
+        "multi": false,
+        "refresh": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Current Hourly Run Rate",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "postgres", "uid": "PostgreSQL" },
+          "format": "table",
+          "rawSql": "SELECT sum(latest_value) as value FROM (SELECT DISTINCT ON (account_name, resource_id) metric_value as latest_value FROM billing_metrics WHERE metric_name = 'hourly_cost' AND ('All' IN ($department) OR department IN ($department)) AND ('All' IN ($team) OR team IN ($team)) AND ('All' IN ($account) OR account_name IN ($account)) AND ('$tag' = 'All' OR tags ? '$tag') ORDER BY account_name, resource_id, timestamp DESC) as recent_costs;"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Daily Cost Breakout by Category",
+      "gridPos": { "h": 10, "w": 18, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "postgres", "uid": "PostgreSQL" },
+          "format": "time_series",
+          "timeColumn": "time",
+          "metricColumn": "metric",
+          "rawSql": "SELECT $__timeGroupAlias(\"timestamp\", '1d'), category as metric, sum(hourly_rate) * 24 AS value FROM (SELECT date_trunc('day', \"timestamp\") as \"timestamp\", category, account_name, resource_id, avg(metric_value) as hourly_rate FROM billing_metrics WHERE metric_name = 'hourly_cost' AND $__timeFilter(\"timestamp\") AND ('All' IN ($department) OR department IN ($department)) AND ('All' IN ($team) OR team IN ($team)) AND ('All' IN ($account) OR account_name IN ($account)) AND ('$tag' = 'All' OR tags ? '$tag') GROUP BY 1, 2, 3, 4) as daily_avg_rates GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": { "mode": "normal", "group": "A" }
+          },
+          "unit": "currencyUSD"
+        }
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Cost by Category (Current Hourly)",
+      "gridPos": { "h": 10, "w": 6, "x": 0, "y": 6 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "postgres", "uid": "PostgreSQL" },
+          "format": "table",
+          "rawSql": "SELECT category as metric, sum(latest_value) as value FROM (SELECT DISTINCT ON (account_name, resource_id) category, metric_value as latest_value FROM billing_metrics WHERE metric_name = 'hourly_cost' AND ('All' IN ($department) OR department IN ($department)) AND ('All' IN ($team) OR team IN ($team)) AND ('All' IN ($account) OR account_name IN ($account)) AND ('$tag' = 'All' OR tags ? '$tag') ORDER BY account_name, resource_id, timestamp DESC) as recent_costs GROUP BY category ORDER BY value DESC;"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" } }
+    },
+    {
+      "type": "gauge",
+      "title": "Global Network Transfer (GB)",
+      "gridPos": { "h": 8, "w": 18, "x": 6, "y": 10 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "postgres", "uid": "PostgreSQL" },
+          "format": "table",
+          "rawSql": "SELECT metric_name as metric, sum(latest_value) as value FROM (SELECT DISTINCT ON (account_name, metric_name) metric_name, metric_value as latest_value FROM billing_metrics WHERE metric_name IN ('quota_gb', 'used_gb') AND ('All' IN ($department) OR department IN ($department)) AND ('All' IN ($team) OR team IN ($team)) AND ('All' IN ($account) OR account_name IN ($account)) ORDER BY account_name, metric_name, timestamp DESC) as transfer GROUP BY metric_name;"
+        }
+      ]
+    }
+  ]
+}

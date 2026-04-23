@@ -1,0 +1,8 @@
+.env
+accounts.yaml
+terraform/kubeconfig.yaml
+.terraform/
+*.tfstate
+*.tfstate.backup
+__pycache__/
+*.pyc

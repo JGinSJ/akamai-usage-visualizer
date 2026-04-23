@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS focus_cost_data (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ChargePeriodStart TIMESTAMPTZ NOT NULL,
+    ChargePeriodEnd TIMESTAMPTZ NOT NULL,
+    ProviderName VARCHAR NOT NULL DEFAULT 'Akamai',
+    PublisherName VARCHAR NOT NULL DEFAULT 'Akamai Linode',
+    SubAccountName VARCHAR NOT NULL,
+    x_Department VARCHAR NOT NULL,
+    x_Team VARCHAR NOT NULL,
+    x_Cluster VARCHAR DEFAULT 'Unassigned',
+    ResourceType VARCHAR NOT NULL,
+    ResourceId VARCHAR NOT NULL,
+    ChargeCategory VARCHAR NOT NULL,
+    UsageQuantity DECIMAL,
+    UsageUnit VARCHAR,
+    BilledCost DECIMAL,
+    EffectiveCost DECIMAL,
+    Tags JSONB DEFAULT '[]'::jsonb,
+    UNIQUE (ChargePeriodStart, SubAccountName, ResourceType, ResourceId, ChargeCategory, UsageUnit)
+);
